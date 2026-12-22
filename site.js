@@ -16,9 +16,17 @@ const fit = () => {
 new ResizeObserver(fit).observe($('stage'));
 if (phone) note.textContent = 'The demo needs a computer with a keyboard or controllers. Open this page there to play.';
 
-const play = () => {
+// The build draws with WebGPU and falls back to WebGL 2. A browser can name WebGPU and still hand out no adapter, so ask for one.
+const gpu = Promise.resolve(navigator.gpu?.requestAdapter()).catch(() => null);
+const play = async () => {
   $('top').scrollIntoView();
   if (phone || frame) return;
+  const full = await gpu;
+  if (frame) return;
+  if (!full && !document.createElement('canvas').getContext('webgl2')) {
+    note.textContent = 'This browser cannot draw the demo. Open this page in Chrome on a computer.';
+    return;
+  }
   frame = document.createElement('iframe');
   frame.src = GAME;
   frame.title = 'Mis-Wired, the playable demo';
@@ -27,7 +35,8 @@ const play = () => {
   $('stage').append(frame);
   $('top').classList.add('on');
   $('full').hidden = $('quit').hidden = false; $('hear').hidden = true;
-  note.textContent = 'The first load can take a minute. When the controls appear, click the game and press any key.';
+  note.textContent = (full ? '' : 'This browser has no WebGPU, so the demo runs in a simpler mode. Chrome runs it best. ')
+    + 'The first load can take a minute. When the controls appear, click the game and press any key.';
   fit();
   frame.focus();
 };

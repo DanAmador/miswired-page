@@ -160,15 +160,17 @@ async function launchChrome(chromePath) {
     `--user-data-dir=${userDataDir}`,
     '--no-first-run',
     '--no-default-browser-check',
-    '--disable-gpu',
     '--disable-background-networking',
     '--autoplay-policy=no-user-gesture-required',
     'about:blank',
   ], { stdio: ['ignore', 'ignore', 'pipe'] });
 
+  // However this script ends, the browser it started ends with it.
+  process.on('exit', () => proc.kill('SIGKILL'));
+
   const wsUrl = await new Promise((resolve, reject) => {
     let stderr = '';
-    const timer = setTimeout(() => reject(new Error(`Chrome startup timed out:\n${stderr}`)), 40000);
+    const timer = setTimeout(() => { proc.kill('SIGKILL'); reject(new Error(`Chrome startup timed out:\n${stderr}`)); }, 40000);
     proc.stderr.on('data', chunk => {
       stderr += chunk.toString();
       const m = /DevTools listening on (ws:\/\/[^\s]+)/.exec(stderr);
@@ -504,7 +506,20 @@ async function checkWidth(cdp, baseUrl, serverRequests, width, shotsDir) {
         return !document.querySelector('#stage iframe') && !document.getElementById('play').closest('[hidden]');
       })()`);
       if (!closed) failures.push('Close did not take the player away');
-      playStatus = ', play ok (itch.io player opens and closes)';
+
+      // Browsers without WebGPU are told so; one that cannot draw at all gets no player.
+      for (const [name, gl2, words, opens] of [['no WebGPU', true, 'has no WebGPU', true], ['no WebGPU or WebGL 2', false, 'cannot draw', false]]) {
+        const { identifier } = (await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: `if (navigator.gpu) navigator.gpu.requestAdapter = async () => null;
+          if (!${gl2}) HTMLCanvasElement.prototype.getContext = (get => function (type, ...a) { return type === 'webgl2' ? null : get.call(this, type, ...a); })(HTMLCanvasElement.prototype.getContext);` }));
+        const again = new Promise(resolve => { const off = cdp.on('Page.loadEventFired', () => { off(); resolve(); }); });
+        await cdp.send('Page.navigate', { url: `${baseUrl}/?${gl2}` });
+        await again;
+        const got = await evalJs(cdp, `(async () => { document.getElementById('play').click(); await new Promise(r => setTimeout(r, 600));
+          return { note: document.getElementById('note').textContent, open: !!document.querySelector('#stage iframe') }; })()`);
+        if (!got.note.includes(words) || got.open !== opens) failures.push(`${name}: ${JSON.stringify(got)}`);
+        await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
+      }
+      playStatus = ', play ok (itch.io player opens and closes, browsers without WebGPU are told)';
     }
 
     if (failures.length > 0) {
