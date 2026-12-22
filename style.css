@@ -1,0 +1,74 @@
+/* Black, white and grey only. The four seat colours appear where a player made a mark. */
+@font-face{font-family:Fredoka;src:url(media/Fredoka-Bold.ttf);font-weight:700;font-display:swap}
+@font-face{font-family:Nunito;src:url(media/Nunito-Bold.ttf);font-weight:700;font-display:swap}
+:root{--sky:#d8d8d8;--ink:#0d0d0e;--stone:#1a1a1b;--line:#3d3d40;--ash:#b4b4b8;--paper:#ececec;
+ --red:#e0284f;--blue:#3b82f6;--gold:#e2a93b;--green:#7db33f;--pad:max(5vw,20px)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;background:var(--ink)}
+body{margin:0;background:var(--sky);color:var(--ink);font:700 18px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,dt,.btn{font-family:Fredoka,system-ui,sans-serif;font-weight:700}
+h1,h2,h3,p,dl,dd,ol,ul,figure{margin:0}
+h2{font-size:clamp(34px,4.6vw,64px);line-height:1.04;text-wrap:balance}
+h3{font-size:clamp(22px,2vw,28px);line-height:1.15}
+p{max-width:58ch;text-wrap:pretty}
+a{color:inherit;text-underline-offset:.2em}
+img,video,canvas,svg{display:block;max-width:100%}
+:focus-visible{outline:3px solid currentColor;outline-offset:4px;border-radius:4px}
+.skip{position:absolute;left:12px;top:0;transform:translateY(-120%);z-index:9;background:#fff;padding:10px 16px}.skip:focus{transform:translateY(12px)}
+.btn{border:0;border-radius:12px;background:var(--ink);color:#fff;font-size:21px;line-height:1;padding:18px 28px;min-height:44px;cursor:pointer}
+.btn:hover{background:#333336}.btn:active{transform:translateY(2px)}
+.btn.small{font-size:16px;padding:14px 18px;background:#fff;color:var(--ink)}
+.btn.small:hover{background:#cfcfd2}
+
+/* Opening: the film's own sky runs up into the page, so the title stands in the game's air. */
+#top{background:var(--sky);min-height:100svh;display:flex;flex-direction:column}
+#pitch{padding:clamp(24px,3vw,44px) var(--pad) clamp(12px,2vw,26px);display:flex;flex-wrap:wrap;gap:14px clamp(28px,5vw,80px);align-items:end;justify-content:space-between}
+h1{font-size:clamp(62px,12.4vw,196px);line-height:.82;letter-spacing:-.02em;white-space:nowrap;margin-left:-.04em}
+#pitch>div{flex:1 1 300px;max-width:400px;display:grid;gap:18px;justify-items:start}
+#pitch p{font-size:clamp(20px,1.8vw,24px);line-height:1.35}
+#stage{position:relative;flex:1 1 auto;min-height:min(56vw,480px);background:var(--sky);overflow:hidden}
+#stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 62%;-webkit-mask-image:linear-gradient(transparent,#000 90px);mask-image:linear-gradient(transparent,#000 90px)}
+#stage iframe{position:absolute;left:50%;top:50%;width:980px;height:664px;border:0;background:#0b0b0c}
+#stage:fullscreen{background:#0b0b0c}
+.on #stage{flex:none;height:min(calc(100svh - 76px),calc(100vw * .64));background:#0b0b0c}
+.on #pitch,.on #stage video{display:none}
+#tools{background:var(--stone);color:#f4f4f4;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;padding:14px var(--pad)}
+#note{flex:1 1 280px;max-width:none;font-size:16px;color:#d2d2d6}
+[hidden]{display:none!important}
+
+main{background:var(--stone);color:#f4f4f4}
+.head{padding:clamp(56px,7vw,104px) var(--pad) clamp(24px,3vw,44px);display:flex;flex-wrap:wrap;gap:16px clamp(28px,6vw,96px);align-items:end;justify-content:space-between}
+.head h2{flex:1 1 560px}.head p{flex:0 1 400px}
+
+/* The graph lies over the film's empty ground; each card and wire lights on the frame it acts. */
+#graph{position:relative;padding-bottom:clamp(40px,5vw,72px)}
+#bomb{width:100%;aspect-ratio:16/9;max-height:78svh;object-fit:cover;object-position:50% 40%;-webkit-mask-image:linear-gradient(#000 70%,transparent);mask-image:linear-gradient(#000 70%,transparent)}
+#chain{list-style:none;padding:0 var(--pad);position:relative;z-index:2;display:flex;justify-content:center;gap:clamp(40px,7vw,116px);margin-top:clamp(-230px,-15vw,-60px)}
+#chain li{flex:0 1 210px}
+#chain li:nth-child(even){transform:translateY(34px)}
+#chain img{width:100%;height:auto;border-radius:6px;filter:grayscale(1) brightness(.5);transition:filter .16s,transform .16s}
+#chain .lit img{filter:none;transform:scale(1.07)}
+#wires{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;overflow:visible}
+#wires path{fill:none;stroke:#77777c;stroke-width:5;stroke-linecap:round}
+#wires path.hot{stroke:var(--gold);stroke-width:8;stroke-dasharray:1;stroke-dashoffset:1;animation:run var(--for,.25s) linear forwards}
+@keyframes run{to{stroke-dashoffset:0}}
+
+#more{padding:clamp(48px,6vw,88px) var(--pad) clamp(64px,8vw,120px)}
+.combos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(12px,1.6vw,24px);margin:clamp(24px,3vw,44px) 0 clamp(36px,5vw,64px)}
+.combos video{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;background:#2a2a2c}
+figcaption{font:700 clamp(20px,2.2vw,32px)/1.2 Fredoka,system-ui,sans-serif;margin-top:14px}
+.btn.big{display:block;margin:auto;background:#fff;color:var(--ink);font-size:clamp(26px,3vw,40px);padding:.8em 1.4em;border-radius:16px}
+.btn.big:hover{background:#cfcfd2}
+footer{background:var(--ink);color:#c9c9cd;display:flex;flex-wrap:wrap;gap:4px 32px;padding:18px var(--pad);font-size:16px}
+footer>*{padding:10px 0}
+
+@media(max-width:760px){
+ body{font-size:17px}
+ #pitch>div{max-width:none}
+ h1{font-size:19.4vw}
+ #stage{min-height:58svw}
+ #chain{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:38px 48px;margin-top:-16vw}
+ #chain li:nth-child(even){transform:translateY(16px)}
+ .combos{grid-template-columns:minmax(0,1fr);gap:28px}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}#wires path.hot{stroke-dasharray:none}}

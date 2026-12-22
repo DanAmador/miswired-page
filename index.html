@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mis-Wired: a physics brawler where you wire your own weapon</title>
+<meta name="description" content="A physics brawler for one to four players on one screen. Fight, buy cards, and wire them into your weapon. Play the demo in your browser.">
+<meta name="theme-color" content="#d8d8d8">
+<link rel="canonical" href="https://game.drevolan.com/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Mis-Wired">
+<meta property="og:description" content="Wire cards into a weapon. Then hit your friends with it. Play the demo in your browser.">
+<meta property="og:image" content="https://game.drevolan.com/media/social.jpg">
+<meta property="og:url" content="https://game.drevolan.com/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="media/favicon.png">
+<link rel="preload" href="media/Fredoka-Bold.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header id="top">
+  <div id="pitch">
+    <h1>Mis-Wired</h1>
+    <div>
+      <p>Wire cards into a weapon. Then hit your friends with it.</p>
+      <button class="btn" id="play" type="button">Play the demo</button>
+    </div>
+  </div>
+  <div id="stage">
+    <video id="film" src="media/fight.mp4" poster="media/fight.jpg" autoplay muted loop playsinline aria-label="Four coloured capsule fighters brawl on a black and white island. Every hit leaves paint in the attacker's colour, until the ground is covered."></video>
+  </div>
+  <div id="tools">
+    <p id="note" role="status">One to four players on one screen. Best in Chrome on a computer.</p>
+    <button class="btn small" id="hear" type="button" aria-pressed="false">Turn sound on</button>
+    <button class="btn small" id="full" type="button" hidden>Full screen</button>
+    <button class="btn small" id="quit" type="button" hidden>Close the game</button>
+  </div>
+</header>
+
+<main id="main">
+<section id="cards">
+  <div class="head">
+    <h2>Four cards make a time bomb</h2>
+    <p>A trigger says when. An effect says what. Wire them together and the weapon does it.</p>
+  </div>
+  <div id="graph">
+    <video id="bomb" data-src="media/timebomb.mp4" poster="media/timebomb.jpg" muted loop playsinline aria-label="A fighter throws a knife past another. Two seconds later it explodes and throws them into the air."></video>
+    <ol id="chain">
+      <li data-from="0"><img src="media/c-knife.jpg" width="600" height="840" alt="Knife. Swing slash."></li>
+      <li data-from="1.47"><img src="media/c-thrown.jpg" width="600" height="840" alt="When it's thrown. Your next card fires once per throw."></li>
+      <li data-from="1.7"><img src="media/c-after2s.jpg" width="600" height="840" alt="After 2 seconds. Your next card fires 2 seconds after it is armed."></li>
+      <li data-from="3.47"><img src="media/c-blast.jpg" width="600" height="840" alt="Blast. Blow up and throw everything near it outward, including you."></li>
+    </ol>
+    <svg id="wires" aria-hidden="true"></svg>
+  </div>
+</section>
+
+<section id="more">
+  <h2>Swap the cards, change the fight</h2>
+  <div class="combos">
+    <figure>
+      <video data-src="media/wrecking.mp4" poster="media/wrecking.jpg" muted loop playsinline aria-label="A red fighter ropes a green one with a bat and swings them around"></video>
+      <figcaption>Bat + Bungee + Cut</figcaption>
+    </figure>
+    <figure>
+      <video data-src="media/swap.mp4" poster="media/swap.jpg" muted loop playsinline aria-label="A blue fighter shoots a red one and they trade places"></video>
+      <figcaption>Pistol + Swap</figcaption>
+    </figure>
+  </div>
+  <button class="btn big" id="again" type="button">Play the demo</button>
+</section>
+</main>
+
+<footer>
+  <span>Made by Daniel Perezamador</span>
+  <a href="mailto:dan@drevolan.com">dan@drevolan.com</a>
+  <a href="https://drevolan.itch.io/miswired">Mis-Wired on itch.io</a>
+</footer>
+
+<script src="site.js"></script>
+</body>
+</html>
