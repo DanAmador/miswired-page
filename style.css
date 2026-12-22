@@ -37,26 +37,35 @@ h1{font-size:clamp(62px,12.4vw,196px);line-height:.82;letter-spacing:-.02em;whit
 [hidden]{display:none!important}
 
 main{background:var(--stone);color:#f4f4f4}
-.head{padding:clamp(56px,7vw,104px) var(--pad) clamp(24px,3vw,44px);display:flex;flex-wrap:wrap;gap:16px clamp(28px,6vw,96px);align-items:end;justify-content:space-between}
-.head h2{flex:1 1 560px}.head p{flex:0 1 400px}
+#top{position:relative}
+#paint{position:absolute;left:0;top:0;pointer-events:none}
+#pitch{position:relative;cursor:crosshair}
+.on #paint{display:none}
+/* A weapon is one long section; its picture stays put while the scroll plays the clip and deals the cards. */
+.scene{height:calc(100svh + var(--n)*90svh)}
+.pin{position:sticky;top:0;height:100vh;height:100svh;overflow:clip;background:var(--stone)}
+.pin video{position:absolute;left:0;top:-9%;width:100%;height:110%;object-fit:cover;object-position:50% 40%}
+.pin::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(#0d0d0eb8,#0d0d0e00 34%,#0d0d0e00 52%,#0d0d0ecc)}
+.say{position:absolute;z-index:3;top:clamp(20px,4vh,44px);left:var(--pad);right:var(--pad);display:flex;flex-wrap:wrap;gap:8px clamp(28px,6vw,96px);align-items:start;justify-content:space-between}
+.say h2{flex:1 1 560px}.say p{flex:0 1 380px}
+.pin ol{list-style:none;padding:0;position:absolute;z-index:3;left:0;right:0;bottom:82px;display:flex;justify-content:center;gap:clamp(40px,6vw,104px)}
+.pin li{width:min(15vw,25svh,220px)}
+.pin li:nth-child(even){margin-top:-22px;margin-bottom:22px}
+.pin li button{display:block;width:100%;padding:0;border:0;background:none;cursor:pointer;border-radius:8px;transition:transform .18s}
+.pin li img{width:100%;height:auto;border-radius:8px;filter:grayscale(1) brightness(.55);transition:filter .16s}
+.pin .lit img{filter:none}
+.pin .now button{transform:scale(1.1)}
+.pin li button:hover{transform:translateY(-10px) rotate(-2deg) scale(1.1)}.pin li button:hover img{filter:none}
+.pin li button:active{transform:scale(.97)}
+.pin svg{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}
+.pin path{fill:none;stroke:#8a8a90;stroke-width:5;stroke-linecap:round}
+.pin .hot{stroke:var(--gold);stroke-width:9;stroke-linecap:butt;stroke-dasharray:1;stroke-dashoffset:1}
+.pin nav{position:absolute;z-index:3;left:0;right:0;bottom:14px;display:flex;justify-content:center;gap:8px}
+.pin nav button{border:0;border-radius:10px;background:var(--gold);color:var(--ink);font:700 17px/1 Fredoka,system-ui,sans-serif;padding:14px 18px;margin-left:14px;cursor:pointer}.pin nav button:hover{background:#f3c566}
+.pin nav a{color:#d2d2d6;text-decoration:none;font-size:17px;line-height:1;padding:14px 16px;border-radius:10px}
+.pin nav a:hover{background:#ffffff1f;color:#fff}.pin nav a[aria-current]{background:#fff;color:var(--ink)}
 
-/* The graph lies over the film's empty ground; each card and wire lights on the frame it acts. */
-#graph{position:relative;padding-bottom:clamp(40px,5vw,72px)}
-#bomb{width:100%;aspect-ratio:16/9;max-height:78svh;object-fit:cover;object-position:50% 40%;-webkit-mask-image:linear-gradient(#000 70%,transparent);mask-image:linear-gradient(#000 70%,transparent)}
-#chain{list-style:none;padding:0 var(--pad);position:relative;z-index:2;display:flex;justify-content:center;gap:clamp(40px,7vw,116px);margin-top:clamp(-230px,-15vw,-60px)}
-#chain li{flex:0 1 210px}
-#chain li:nth-child(even){transform:translateY(34px)}
-#chain img{width:100%;height:auto;border-radius:6px;filter:grayscale(1) brightness(.5);transition:filter .16s,transform .16s}
-#chain .lit img{filter:none;transform:scale(1.07)}
-#wires{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;overflow:visible}
-#wires path{fill:none;stroke:#77777c;stroke-width:5;stroke-linecap:round}
-#wires path.hot{stroke:var(--gold);stroke-width:8;stroke-dasharray:1;stroke-dashoffset:1;animation:run var(--for,.25s) linear forwards}
-@keyframes run{to{stroke-dashoffset:0}}
-
-#more{padding:clamp(48px,6vw,88px) var(--pad) clamp(64px,8vw,120px)}
-.combos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(12px,1.6vw,24px);margin:clamp(24px,3vw,44px) 0 clamp(36px,5vw,64px)}
-.combos video{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;background:#2a2a2c}
-figcaption{font:700 clamp(20px,2.2vw,32px)/1.2 Fredoka,system-ui,sans-serif;margin-top:14px}
+#end{padding:clamp(72px,12vh,140px) var(--pad);text-align:center;display:grid;gap:clamp(24px,4vh,44px)}
 .btn.big{display:block;margin:auto;background:#fff;color:var(--ink);font-size:clamp(26px,3vw,40px);padding:.8em 1.4em;border-radius:16px}
 .btn.big:hover{background:#cfcfd2}
 footer{background:var(--ink);color:#c9c9cd;display:flex;flex-wrap:wrap;gap:4px 32px;padding:18px var(--pad);font-size:16px}
@@ -67,8 +76,15 @@ footer>*{padding:10px 0}
  #pitch>div{max-width:none}
  h1{font-size:19.4vw}
  #stage{min-height:58svw}
- #chain{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:38px 48px;margin-top:-16vw}
- #chain li:nth-child(even){transform:translateY(16px)}
- .combos{grid-template-columns:minmax(0,1fr);gap:28px}
+ .pin video{top:0;height:54svh;object-position:46% 45%}
+ .pin::before{background:linear-gradient(#0d0d0ea6,#0d0d0e00 24%,#0d0d0e00 38%,var(--stone) 54%)}
+ .say h2{flex-basis:100%}.say p{display:none}
+ .pin ol{display:grid;grid-template-columns:auto auto;gap:3svh 14vw;bottom:74px}
+ .pin li{width:min(29vw,16.5svh)}
+ .scene:not(#timebomb) .pin li{width:min(38vw,28svh)}.scene:not(#timebomb) .pin ol{gap:9vw;bottom:104px}
+ .pin li:nth-child(even){margin:0}
+ .pin nav button{display:none}
+ .pin nav{gap:2px}.pin nav a{font-size:15px;padding:15px 11px}
 }
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}#wires path.hot{stroke-dasharray:none}}
+.still .scene{height:auto}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}

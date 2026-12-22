@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
 
 const siteDir = path.dirname(fileURLToPath(import.meta.url));
-const widths = [390, 1280];
+let widths = [390, 1280];
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -50,12 +50,14 @@ function parseArgs(argv) {
       opts.from = argv[++i];
     } else if (a.startsWith('--from=')) {
       opts.from = a.slice('--from='.length);
+    } else if (a === '--width' && argv[i + 1]) {
+      widths = [Number(argv[++i])];
     } else if (a === '--shots' && argv[i + 1]) {
       opts.shots = argv[++i];
     } else if (a.startsWith('--shots=')) {
       opts.shots = a.slice('--shots='.length);
     } else if (a === '-h' || a === '--help') {
-      console.log('Usage: node site/check.mjs [--parts [build-dir]] [--shots <dir>]');
+      console.log('Usage: node site/check.mjs [--parts [build-dir]] [--shots <dir>] [--width 390|1280]');
       process.exit(0);
     } else {
       throw new Error(`Unknown argument: ${a}`);
@@ -298,12 +300,12 @@ async function checkWidth(cdp, baseUrl, serverRequests, width, shotsDir) {
       await document.fonts.ready;
       const step = Math.max(200, Math.floor(window.innerHeight * 0.6));
       for (let y = 0; y <= document.documentElement.scrollHeight; y += step) {
-        window.scrollTo(0, y);
+        window.scrollTo({ top: y, behavior: 'instant' });
         await new Promise(r => setTimeout(r, 120));
       }
-      window.scrollTo(0, document.documentElement.scrollHeight);
+      window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
       await new Promise(r => setTimeout(r, 200));
-      window.scrollTo(0, 0);
+      window.scrollTo({ top: 0, behavior: 'instant' });
       await new Promise(r => setTimeout(r, 150));
 
       // Wait for all images to finish loading
@@ -339,7 +341,7 @@ async function checkWidth(cdp, baseUrl, serverRequests, width, shotsDir) {
       const distortedImgs = imgs
         .filter(i => {
           if (!i.complete || i.naturalWidth === 0 || i.naturalHeight === 0) return false;
-          const r = i.getBoundingClientRect();
+          const r = { width: i.offsetWidth, height: i.offsetHeight };
           if (r.width === 0 || r.height === 0) return false;
           const fit = getComputedStyle(i).objectFit;
           if (fit === 'cover' || fit === 'contain') return false;
@@ -360,6 +362,7 @@ async function checkWidth(cdp, baseUrl, serverRequests, width, shotsDir) {
       const bodyScrollW = document.body.scrollWidth;
       const overflowEls = [];
       for (const el of document.querySelectorAll('body *')) {
+        if (el.closest('.pin li')) continue; // a card in flight turns and leaves the picture; each scene is checked with its cards at rest
         const st = getComputedStyle(el);
         if (st.display === 'none' || st.visibility === 'hidden') continue;
         const rect = el.getBoundingClientRect();
@@ -415,6 +418,57 @@ async function checkWidth(cdp, baseUrl, serverRequests, width, shotsDir) {
     if (report.missingPosters.length > 0) failures.push(`missing posters: ${report.missingPosters.join(', ')}`);
     if (errors.length > 0) failures.push(`console/page errors: ${errors.join('; ')}`);
     if (failedUrls.length > 0) failures.push(`failed requests: ${failedUrls.join('; ')}`);
+
+    // Each weapon's scene: scrolling plays its clip and deals its cards, scrolling back takes them away again.
+    const ids = await evalJs(cdp, `[...document.querySelectorAll('.scene')].map(s => s.id)`);
+    if (ids.length === 0) failures.push('no weapon scenes on the page');
+    for (const id of ids) {
+      const at = async (p) => {
+        await evalJs(cdp, `(() => { const s = document.getElementById('${id}');
+          scrollTo({ top: s.offsetTop + (s.offsetHeight - innerHeight) * ${p}, behavior: 'instant' }); })()`);
+        await new Promise(r => setTimeout(r, 1100));
+        return evalJs(cdp, `(() => { const s = document.getElementById('${id}'), v = s.querySelector('video');
+          const cards = [...s.querySelectorAll('li')], pin = s.querySelector('.pin').getBoundingClientRect();
+          return { t: v.currentTime, shown: v.shown, seeking: v.seeking, d: v.duration, lit: cards.filter(c => c.classList.contains('lit')).length, n: cards.length,
+            pinned: Math.abs(pin.top) < 2,
+            inside: cards.every(c => { const r = c.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth; }),
+            wires: [...s.querySelectorAll('.hot')].every(w => w.getAttribute('d') && Math.abs(parseFloat(w.style.strokeDashoffset)) < .01) }; })()`);
+      };
+      const shoot = async (name) => {
+        if (!shotsDir) return;
+        const { data } = await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 80 });
+        fs.writeFileSync(path.join(shotsDir, `${id}-${name}-${width}.jpg`), Buffer.from(data, 'base64'));
+      };
+      const end = await at(1); await shoot('end');
+      if (end.lit !== end.n || !end.wires || !end.inside || !end.pinned) failures.push(`${id}: at its end not every card and wire is lit and on screen: ${JSON.stringify(end)}`);
+      if (Math.abs(end.shown - end.t) > .1) failures.push(`${id}: the screen shows second ${end.shown} of the clip, not ${end.t}`);
+      if (end.seeking) failures.push(`${id}: the clip was still catching up a second after the scroll stopped`);
+      if (!(end.t > end.d - .3)) failures.push(`${id}: the clip is at ${end.t} of ${end.d} at the scene's end`);
+      const mid = await at(.45); await shoot('mid');
+      if (!(mid.lit < mid.n && mid.t < end.t - .3)) failures.push(`${id}: scrolling back did not take the clip and cards back: ${JSON.stringify(mid)}`);
+      const start = await at(0);
+      if (start.lit !== 0 || start.t > .2) failures.push(`${id}: the scene does not start empty: ${JSON.stringify(start)}`);
+      // A click on the last card plays its moment by itself.
+      await at(1);
+      const before = await evalJs(cdp, `(() => { document.querySelector('#${id} li:last-child button').click(); return document.querySelector('#${id} video').currentTime; })()`);
+      await new Promise(r => setTimeout(r, 450));
+      const during = await evalJs(cdp, `document.querySelector('#${id} video').currentTime`);
+      await new Promise(r => setTimeout(r, 4500));
+      const after = await evalJs(cdp, `document.querySelector('#${id} video').currentTime`);
+      if (!(during < before - .3 && after > during + .3)) failures.push(`${id}: a click on its last card did not play it (${before} > ${during} > ${after})`);
+    }
+    await evalJs(cdp, `scrollTo({ top: 0, behavior: 'instant' })`);
+    await new Promise(r => setTimeout(r, 300));
+    const splat = await evalJs(cdp, `(() => { const c = document.getElementById('paint'), p = document.getElementById('pitch').getBoundingClientRect();
+      const sum = () => c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(v => v);
+      const was = sum();
+      document.getElementById('pitch').dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: p.left + p.width / 2, clientY: p.top + p.height / 2 }));
+      return !was && sum(); })()`);
+    if (!splat) failures.push('a click beside the title left no paint');
+    if (shotsDir) {
+      const { data } = await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 80 });
+      fs.writeFileSync(path.join(shotsDir, `top-${width}.jpg`), Buffer.from(data, 'base64'));
+    }
 
     let playStatus = '';
     if (width === 1280 && failures.length === 0) {
