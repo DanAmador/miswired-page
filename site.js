@@ -31,6 +31,7 @@ const play = async () => {
   frame.src = GAME;
   frame.title = 'Mis-Wired, the playable demo';
   frame.allow = 'autoplay; fullscreen *; gamepad; cross-origin-isolated';
+  countEvent('miswired-play');
   film.pause();
   $('stage').append(frame);
   $('top').classList.add('on');
