@@ -146,7 +146,7 @@ function startServer(rootDir) {
       resolve({
         url: `http://127.0.0.1:${port}`,
         requests,
-        close: () => new Promise(r => server.close(r)),
+        close: () => new Promise(r => { server.close(r); server.closeAllConnections(); }),
       });
     });
   });
@@ -232,6 +232,8 @@ async function launchChrome(chromePath) {
       const t = setTimeout(() => { try { proc.kill('SIGKILL'); } catch {} r(); }, 2000);
       proc.once('exit', () => { clearTimeout(t); r(); });
     });
+    // A Chrome helper can outlive the browser and hold its error output open, which keeps this script running.
+    proc.stderr.destroy();
     fs.rmSync(userDataDir, { recursive: true, force: true });
   };
 
@@ -249,6 +251,106 @@ async function evalJs(cdp, expression) {
     throw new Error(`Page eval error: ${text}`);
   }
   return res.result?.value;
+}
+
+// The first scene: a weapon card and an effect card, wired together, play that pair's clip.
+const PAIRS = ['knife', 'pistol'].flatMap(w => ['swap', 'blast', 'stasis'].map(e => [w, e]));
+
+async function checkPairs(cdp, baseUrl, width, shotsDir) {
+  const failures = [], wait = ms => new Promise(r => setTimeout(r, ms)), touch = width < 600;
+  const open = async (query) => {
+    const loaded = new Promise(resolve => { const off = cdp.on('Page.loadEventFired', () => { off(); resolve(); }); });
+    await cdp.send('Page.navigate', { url: `${baseUrl}/?${query}` });
+    await loaded;
+    await evalJs(cdp, `document.fonts.ready.then(() => scrollTo({ top: document.getElementById('mix').offsetTop, behavior: 'instant' }))`);
+    await wait(900);
+  };
+  // What the page shows, read from its boxes and pictures and not from its own idea of the pair.
+  const look = () => evalJs(cdp, `(() => {
+    const mix = document.getElementById('mix'), pin = mix.querySelector('.pin').getBoundingClientRect(), hot = mix.querySelector('.hot');
+    const name = li => li.querySelector('img').getAttribute('src').replace(/^media\\/c-|\\.jpg$/g, '');
+    const items = [...mix.querySelectorAll('li')], ends = [hot.getPointAtLength(0), hot.getPointAtLength(hot.getTotalLength())];
+    // Measured on the list item, which rests where it is while its picked card is drawn a tenth larger.
+    const touched = ends.map(q => items.filter(li => { const b = li.getBoundingClientRect(), x = q.x + pin.left, y = q.y + pin.top;
+      return Math.abs(x - (b.left + b.right) / 2) < 4 && (Math.abs(y - b.top) < 4 || Math.abs(y - b.bottom) < 4); }).map(name).join('+'));
+    const shown = [...mix.querySelectorAll('video')].filter(v => getComputedStyle(v).visibility === 'visible');
+    return { clips: shown.map(v => v.currentSrc.split('/').pop()), posters: shown.map(v => v.poster.split('/').pop()), t: shown[0]?.currentTime,
+      moving: shown.length === 1 && !shown[0].paused && shown[0].readyState > 1,
+      others: [...mix.querySelectorAll('video')].filter(v => !shown.includes(v) && !v.paused).length,
+      lit: items.filter(li => getComputedStyle(li.querySelector('img')).filter === 'none').map(name),
+      pressed: items.filter(li => li.firstElementChild.getAttribute('aria-pressed') === 'true').map(name),
+      wire: touched, drawn: Math.abs(parseFloat(getComputedStyle(hot).strokeDashoffset)) < .01, text: mix.querySelector('.say p').textContent,
+      inside: items.every(li => { const b = li.firstElementChild.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight && b.left >= 0 && b.right <= innerWidth; }) };
+  })()`);
+  const judge = (how, [w, e], got, moving = true) => {
+    const bad = [];
+    if (got.clips.join() !== `${w}${e}.mp4` || got.posters.join() !== `${w}${e}.jpg`) bad.push(`clip ${got.clips.join() || 'none'}`);
+    if (moving && !got.moving) bad.push('its clip does not play');
+    if (got.others) bad.push(`${got.others} other clips play`);
+    if (got.wire.join('>') !== `${w}>${e}` || !got.drawn) bad.push(`wire ${got.wire.join('>')}${got.drawn ? '' : ', not drawn'}`);
+    if (got.lit.join() !== `${w},${e}` || got.pressed.join() !== `${w},${e}`) bad.push(`lit cards ${got.lit.join()}, pressed ${got.pressed.join()}`);
+    if (!got.inside) bad.push('a card is off screen');
+    if (bad.length) failures.push(`${how}, ${w} and ${e}: ${bad.join('; ')}`);
+  };
+  const press = async (card, how) => {
+    const { x, y } = await evalJs(cdp, `(() => { const b = document.querySelector('#mix img[src="media/c-${card}.jpg"]').closest('button');
+      if ('${how}' === 'keys') b.focus({ preventScroll: true });
+      const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+    if (how === 'keys') {
+      const key = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 };
+      await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', text: '\r', ...key });
+      await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...key });
+    } else if (how === 'touch') {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    } else for (const type of ['mousePressed', 'mouseReleased']) await cdp.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+  };
+  // Takes the shown clip near its end, so a check need not sit through it.
+  const finish = () => evalJs(cdp, `(() => { const v = [...document.querySelectorAll('#mix video')].find(v => getComputedStyle(v).visibility === 'visible'); if (v.duration) v.currentTime = v.duration - .25; })()`);
+
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: touch });
+  try {
+    await open('pairs');
+    judge('on arrival', PAIRS[0], await look());
+    for (const e of ['blast', 'stasis', 'swap']) {
+      await finish(); await wait(1300);
+      judge('by itself after a clip', ['knife', e], await look());
+    }
+    const texts = new Set();
+    for (const how of [touch ? 'touch' : 'mouse', 'keys']) for (const pair of PAIRS) {
+      // A card under the pointer lights up too, so the pointer leaves before the keys take over.
+      if (how === 'keys') await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 2, y: 2 });
+      for (const card of pair) await press(card, how);
+      await wait(900);
+      const got = await look();
+      judge(`picked by ${how}`, pair, got);
+      texts.add(got.text);
+      if (shotsDir && how !== 'keys') {
+        await wait(400);
+        const { data } = await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 85 });
+        fs.writeFileSync(path.join(shotsDir, `mix-${pair.join('')}-${width}.jpg`), Buffer.from(data, 'base64'));
+      }
+    }
+    if (texts.size !== PAIRS.length) failures.push(`the six pairs have ${texts.size} different lines of text`);
+    await finish(); await wait(1300);
+    judge('left alone after a pick', PAIRS.at(-1), await look());
+
+    await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+    await open('still');
+    const before = await look();
+    await wait(1200);
+    const after = await look();
+    judge('reduced motion', PAIRS[0], after, false);
+    if (after.moving || after.t !== before.t) failures.push('reduced motion: a clip plays by itself');
+    await press('blast', touch ? 'touch' : 'mouse'); await wait(500);
+    judge('reduced motion, picked', PAIRS[1], await look());
+    await finish(); await wait(900);
+    judge('reduced motion, clip over', PAIRS[1], await look(), false);
+  } finally {
+    await cdp.send('Emulation.setEmulatedMedia', { features: [] });
+    await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+  }
+  return failures;
 }
 
 async function checkWidth(cdp, baseUrl, serverRequests, width, shotsDir) {
@@ -472,6 +574,13 @@ async function checkWidth(cdp, baseUrl, serverRequests, width, shotsDir) {
       fs.writeFileSync(path.join(shotsDir, `top-${width}.jpg`), Buffer.from(data, 'base64'));
     }
 
+    const quiet = errors.length;
+    failures.push(...await checkPairs(cdp, baseUrl, width, shotsDir));
+    if (errors.length > quiet) failures.push(`errors while picking pairs: ${errors.slice(quiet).join('; ')}`);
+    const fresh = new Promise(resolve => { const off = cdp.on('Page.loadEventFired', () => { off(); resolve(); }); });
+    await cdp.send('Page.navigate', { url: `${baseUrl}/` });
+    await fresh;
+
     let playStatus = '';
     if (width === 1280 && failures.length === 0) {
       // The game is itch.io's page inside ours, so its own console is not this page's to judge.
@@ -526,7 +635,7 @@ async function checkWidth(cdp, baseUrl, serverRequests, width, shotsDir) {
       throw new Error(`${width}px failed:\n  - ${failures.join('\n  - ')}`);
     }
 
-    console.log(`${width}px: ok (${report.imgCount} images, ${report.videoCount} clips, scrollWidth=${report.docScrollW}/${report.docClientW}${playStatus})`);
+    console.log(`${width}px: ok (${PAIRS.length} pairs, ${report.imgCount} images, ${report.videoCount} clips, scrollWidth=${report.docScrollW}/${report.docClientW}${playStatus})`);
   } finally {
     offConsole(); offException(); offLog(); offResponse(); offFailed();
   }

@@ -42,13 +42,13 @@ main{background:var(--stone);color:#f4f4f4}
 #pitch{position:relative;cursor:crosshair}
 .on #paint{display:none}
 /* A weapon is one long section; its picture stays put while the scroll plays the clip and deals the cards. */
-.scene{height:calc(100svh + var(--n)*90svh)}
+.scene{height:calc(100svh + var(--n)*58svh)}
 .pin{position:sticky;top:0;height:100vh;height:100svh;overflow:clip;background:var(--stone)}
-.pin video{position:absolute;left:0;top:-9%;width:100%;height:110%;object-fit:cover;object-position:50% 40%}
+.pin video{position:absolute;left:0;top:0;width:100%;height:110%;object-fit:cover;object-position:50% 40%}
 .pin::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(#0d0d0eb8,#0d0d0e00 34%,#0d0d0e00 52%,#0d0d0ecc)}
 .say{position:absolute;z-index:3;top:clamp(20px,4vh,44px);left:var(--pad);right:var(--pad);display:flex;flex-wrap:wrap;gap:8px clamp(28px,6vw,96px);align-items:start;justify-content:space-between}
 .say h2{flex:1 1 560px}.say p{flex:0 1 380px}
-.pin ol{list-style:none;padding:0;position:absolute;z-index:3;left:0;right:0;bottom:82px;display:flex;justify-content:center;gap:clamp(40px,6vw,104px)}
+.pin ol{list-style:none;padding:0;position:absolute;z-index:3;left:0;right:0;bottom:82px;display:flex;justify-content:center;gap:min(24vw/var(--n),6vw,104px)}
 .pin li{width:min(15vw,25svh,220px)}
 .pin li:nth-child(even){margin-top:-22px;margin-bottom:22px}
 .pin li button{display:block;width:100%;padding:0;border:0;background:none;cursor:pointer;border-radius:8px;transition:transform .18s}
@@ -65,6 +65,12 @@ main{background:var(--stone);color:#f4f4f4}
 .pin nav a{color:#d2d2d6;text-decoration:none;font-size:17px;line-height:1;padding:14px 16px;border-radius:10px}
 .pin nav a:hover{background:#ffffff1f;color:#fff}.pin nav a[aria-current]{background:#fff;color:var(--ink)}
 
+/* One weapon and one effect at a time: six clips lie on each other and the picked pair's shows. */
+.mix video{visibility:hidden}.mix video.on{visibility:visible}
+.mix .hand{position:absolute;z-index:3;left:0;right:0;bottom:48px;display:flex;justify-content:center;gap:min(9vw,150px)}
+.mix ul{list-style:none;padding:0;display:flex;gap:min(3vw,44px)}
+.mix .hot{transition:stroke-dashoffset .4s}
+
 #end{padding:clamp(72px,12vh,140px) var(--pad);text-align:center;display:grid;gap:clamp(24px,4vh,44px)}
 .btn.big{display:block;margin:auto;background:#fff;color:var(--ink);font-size:clamp(26px,3vw,40px);padding:.8em 1.4em;border-radius:16px}
 .btn.big:hover{background:#cfcfd2}
@@ -76,15 +82,18 @@ footer>*{padding:10px 0}
  #pitch>div{max-width:none}
  h1{font-size:19.4vw}
  #stage{min-height:58svw}
- .pin video{top:0;height:54svh;object-position:46% 45%}
+ .pin video{top:7svh;height:54svh;object-position:46% 45%;-webkit-mask-image:linear-gradient(transparent,#000 9svh);mask-image:linear-gradient(transparent,#000 9svh)}
  .pin::before{background:linear-gradient(#0d0d0ea6,#0d0d0e00 24%,#0d0d0e00 38%,var(--stone) 54%)}
  .say h2{flex-basis:100%}.say p{display:none}
- .pin ol{display:grid;grid-template-columns:auto auto;gap:3svh 14vw;bottom:74px}
- .pin li{width:min(29vw,16.5svh)}
- .scene:not(#timebomb) .pin li{width:min(38vw,28svh)}.scene:not(#timebomb) .pin ol{gap:9vw;bottom:104px}
+ .pin ol{flex-wrap:wrap;gap:2svh 12vw;bottom:112px}
+ .pin li{width:min(37vw,16.5svh)}
+ [data-n="2"] .pin ol{gap:9vw}[data-n="2"] .pin li{width:min(38vw,28svh)}
+ [data-n="5"] .pin ol{gap:2svh 4vw}[data-n="5"] .pin li{width:min(29vw,16.5svh)}
  .pin li:nth-child(even){margin:0}
  .pin nav button{display:none}
- .pin nav{gap:2px}.pin nav a{font-size:15px;padding:15px 11px}
+ .mix .hand{flex-direction:column;align-items:center;gap:6svh;bottom:5svh}.mix ul{gap:4vw}
+ .mix li{width:min(29vw,16.5svh)}
+ .pin nav{display:grid;grid-template-columns:repeat(3,auto);gap:0 2px}.pin nav a{font-size:15px;padding:15px 11px;text-align:center}
 }
 .still .scene{height:auto}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
